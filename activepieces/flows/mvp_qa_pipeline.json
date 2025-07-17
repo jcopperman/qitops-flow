@@ -1,0 +1,124 @@
+{
+  "displayName": "MVP QA Pipeline",
+  "description": "Comprehensive QA automation pipeline with AI-powered failure analysis",
+  "version": {
+    "major": 1,
+    "minor": 0,
+    "patch": 0
+  },
+  "created": "2024-01-15T00:00:00.000Z",
+  "updated": "2024-01-15T00:00:00.000Z",
+  "trigger": {
+    "name": "webhook_trigger",
+    "displayName": "Webhook Trigger",
+    "type": "WEBHOOK",
+    "settings": {
+      "inputUiInfo": {
+        "currentSelectedData": "sample_data"
+      }
+    },
+    "nextAction": "run_tests"
+  },
+  "actions": {
+    "run_tests": {
+      "name": "run_tests",
+      "displayName": "Run Test Suite",
+      "type": "CODE",
+      "settings": {
+        "sourceCode": {
+          "code": "// QA Test Execution Step\n// This step runs the test suite based on the trigger payload\n\nexport const code = async (inputs) => {\n  const { repository, branch, testCommand, environment } = inputs;\n  \n  console.log(`Starting test execution for ${repository}:${branch}`);\n  \n  try {\n    // Simulate test execution\n    // In real implementation, this would:\n    // 1. Clone the repository\n    // 2. Switch to the specified branch\n    // 3. Install dependencies\n    // 4. Run the test command\n    // 5. Collect results and logs\n    \n    const testResults = {\n      status: Math.random() > 0.3 ? 'success' : 'failed',\n      totalTests: Math.floor(Math.random() * 100) + 50,\n      passedTests: 0,\n      failedTests: 0,\n      duration: Math.floor(Math.random() * 300) + 60, // seconds\n      logs: '',\n      artifacts: []\n    };\n    \n    if (testResults.status === 'success') {\n      testResults.passedTests = testResults.totalTests;\n      testResults.logs = 'All tests passed successfully';\n    } else {\n      testResults.passedTests = Math.floor(testResults.totalTests * 0.8);\n      testResults.failedTests = testResults.totalTests - testResults.passedTests;\n      testResults.logs = `Test failures detected:\\n- Authentication test failed\\n- API endpoint validation failed\\n- Database connection timeout`;\n    }\n    \n    return {\n      success: true,\n      testResults,\n      repository,\n      branch,\n      environment\n    };\n  } catch (error) {\n    return {\n      success: false,\n      error: error.message,\n      repository,\n      branch\n    };\n  }\n};"
+        },
+        "input": {
+          "repository": "{{trigger.body.repository}}",
+          "branch": "{{trigger.body.branch}}",
+          "testCommand": "{{trigger.body.testCommand}}",
+          "environment": "{{trigger.body.environment}}"
+        }
+      },
+      "nextAction": "check_test_results"
+    },
+    "check_test_results": {
+      "name": "check_test_results",
+      "displayName": "Check Test Results",
+      "type": "BRANCH",
+      "settings": {
+        "conditions": [
+          {
+            "firstValue": "{{run_tests.testResults.status}}",
+            "secondValue": "success",
+            "operator": "TEXT_EXACTLY_MATCHES",
+            "caseSensitive": true
+          }
+        ]
+      },
+      "onSuccessAction": "notify_success",
+      "onFailureAction": "ai_failure_analysis"
+    },
+    "ai_failure_analysis": {
+      "name": "ai_failure_analysis",
+      "displayName": "AI Failure Analysis",
+      "type": "CODE",
+      "settings": {
+        "sourceCode": {
+          "code": "// AI-Powered Failure Analysis\n// This step analyzes test failures using AI to provide insights\n\nexport const code = async (inputs) => {\n  const { testResults, aiProvider, aiApiKey, aiModel } = inputs;\n  \n  console.log('Starting AI failure analysis...');\n  \n  try {\n    // Prepare the prompt for AI analysis\n    const prompt = `Analyze the following test failure logs and provide:\n1. Root cause analysis\n2. Suggested fixes\n3. Priority level (High/Medium/Low)\n4. Estimated fix time\n\nTest Results:\n- Total Tests: ${testResults.totalTests}\n- Passed: ${testResults.passedTests}\n- Failed: ${testResults.failedTests}\n- Duration: ${testResults.duration}s\n\nFailure Logs:\n${testResults.logs}\n\nPlease provide a structured analysis in JSON format.`;\n    \n    // Simulate AI analysis (in real implementation, call actual AI API)\n    const aiAnalysis = {\n      rootCause: \"Authentication service timeout and database connection issues\",\n      suggestedFixes: [\n        \"Increase authentication timeout from 5s to 15s\",\n        \"Add database connection retry logic with exponential backoff\",\n        \"Implement health check endpoints for dependencies\"\n      ],\n      priority: \"High\",\n      estimatedFixTime: \"2-4 hours\",\n      confidence: 0.85,\n      affectedComponents: [\"auth-service\", \"database\", \"api-gateway\"]\n    };\n    \n    return {\n      success: true,\n      analysis: aiAnalysis,\n      provider: aiProvider,\n      model: aiModel,\n      timestamp: new Date().toISOString()\n    };\n  } catch (error) {\n    return {\n      success: false,\n      error: error.message,\n      fallbackAnalysis: {\n        rootCause: \"Unable to perform AI analysis\",\n        suggestedFixes: [\"Manual investigation required\"],\n        priority: \"Medium\",\n        estimatedFixTime: \"Unknown\"\n      }\n    };\n  }\n};"
+        },
+        "input": {
+          "testResults": "{{run_tests.testResults}}",
+          "aiProvider": "{{connections.ai_provider.provider}}",
+          "aiApiKey": "{{connections.ai_provider.apiKey}}",
+          "aiModel": "{{connections.ai_provider.model}}"
+        }
+      },
+      "nextAction": "notify_failure_with_analysis"
+    },
+    "notify_success": {
+      "name": "notify_success",
+      "displayName": "Notify Success",
+      "type": "CODE",
+      "settings": {
+        "sourceCode": {
+          "code": "// Success Notification\nexport const code = async (inputs) => {\n  const { testResults, repository, branch } = inputs;\n  \n  const message = {\n    title: '✅ QA Pipeline Success',\n    summary: `All tests passed for ${repository}:${branch}`,\n    details: {\n      repository,\n      branch,\n      totalTests: testResults.totalTests,\n      duration: `${testResults.duration}s`,\n      status: 'success',\n      timestamp: new Date().toISOString()\n    }\n  };\n  \n  return {\n    success: true,\n    message,\n    timestamp: new Date().toISOString()\n  };\n};"
+        },
+        "input": {
+          "testResults": "{{run_tests.testResults}}",
+          "repository": "{{run_tests.repository}}",
+          "branch": "{{run_tests.branch}}"
+        }
+      },
+      "nextAction": "update_status"
+    },
+    "notify_failure_with_analysis": {
+      "name": "notify_failure_with_analysis",
+      "displayName": "Notify Failure with AI Analysis",
+      "type": "CODE",
+      "settings": {
+        "sourceCode": {
+          "code": "// Failure Notification with AI Analysis\nexport const code = async (inputs) => {\n  const { testResults, repository, branch, aiAnalysis } = inputs;\n  \n  const message = {\n    title: '❌ QA Pipeline Failed',\n    summary: `Tests failed for ${repository}:${branch}`,\n    details: {\n      repository,\n      branch,\n      totalTests: testResults.totalTests,\n      passedTests: testResults.passedTests,\n      failedTests: testResults.failedTests,\n      duration: `${testResults.duration}s`,\n      status: 'failed'\n    },\n    aiInsights: aiAnalysis.success ? aiAnalysis.analysis : aiAnalysis.fallbackAnalysis\n  };\n  \n  return {\n    success: true,\n    message,\n    requiresApproval: aiAnalysis.analysis?.priority === 'High',\n    timestamp: new Date().toISOString()\n  };\n};"
+        },
+        "input": {
+          "testResults": "{{run_tests.testResults}}",
+          "repository": "{{run_tests.repository}}",
+          "branch": "{{run_tests.branch}}",
+          "aiAnalysis": "{{ai_failure_analysis}}"
+        }
+      },
+      "nextAction": "update_status"
+    },
+    "update_status": {
+      "name": "update_status",
+      "displayName": "Update Status",
+      "type": "CODE",
+      "settings": {
+        "sourceCode": {
+          "code": "// Update Status in External Systems\nexport const code = async (inputs) => {\n  const { testResults, repository, branch, aiAnalysis } = inputs;\n  \n  // Update status in various systems:\n  // - GitHub/GitLab commit status\n  // - Jira tickets\n  // - Internal tracking systems\n  \n  const statusUpdate = {\n    repository,\n    branch,\n    status: testResults.status,\n    timestamp: new Date().toISOString(),\n    details: {\n      totalTests: testResults.totalTests,\n      passedTests: testResults.passedTests,\n      failedTests: testResults.failedTests,\n      duration: testResults.duration\n    }\n  };\n  \n  if (aiAnalysis) {\n    statusUpdate.aiAnalysis = aiAnalysis;\n  }\n  \n  return {\n    success: true,\n    statusUpdate,\n    timestamp: new Date().toISOString()\n  };\n};"
+        },
+        "input": {
+          "testResults": "{{run_tests.testResults}}",
+          "repository": "{{run_tests.repository}}",
+          "branch": "{{run_tests.branch}}",
+          "aiAnalysis": "{{ai_failure_analysis}}"
+        }
+      }
+    }
+  }
+}
